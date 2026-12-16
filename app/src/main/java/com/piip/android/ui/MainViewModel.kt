@@ -46,6 +46,7 @@ enum class BrowseTab(val titleFa: String) {
 
 data class AppUiState(
     val route: AppRoute = AppRoute.HOME,
+    val browserReturnRoute: AppRoute = AppRoute.HOME,
     val servers: List<ServerProfile> = emptyList(),
     val activeServer: ServerProfile? = null,
     val serverExpiry: String = "",
@@ -106,6 +107,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigate(route: AppRoute) {
         _state.update { it.copy(route = route, errorMessage = null, geminiTestStatus = null) }
+    }
+
+    fun navigateBackFromBrowser() {
+        val current = _state.value
+        when {
+            current.selectedSeries != null -> closeSeries()
+            current.searchQuery.isNotBlank() -> setSearchQuery("")
+            current.selectedGroup != "همه" -> setSelectedGroup("همه")
+            else -> navigate(current.browserReturnRoute)
+        }
     }
 
     fun saveServer(profile: ServerProfile) {
@@ -195,7 +206,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openServer(profile: ServerProfile) {
+    fun openServer(profile: ServerProfile, returnRoute: AppRoute = AppRoute.HOME) {
         viewModelScope.launch {
             activeXtream = null
             activeStalker = null
@@ -204,6 +215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isLoading = true,
                     loadingMessage = "در حال اتصال به ${profile.name}...",
                     errorMessage = null,
+                    browserReturnRoute = returnRoute,
                     activeServer = profile,
                     serverExpiry = "",
                     liveItems = emptyList(),
@@ -398,7 +410,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             type = ServerType.M3U,
             url = entry.playlistUrl()
         )
-        openServer(tempProfile)
+        openServer(tempProfile, returnRoute = AppRoute.IPTVORG)
     }
 
     fun playItem(item: MediaItem, listContext: List<MediaItem>) {

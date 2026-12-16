@@ -45,8 +45,8 @@ fun PiipBackdrop(
     fileName: String,
     modifier: Modifier = Modifier,
     fallbackFileName: String? = "bg_main.png",
-    topScrimAlpha: Float = 0.68f,
-    bottomScrimAlpha: Float = 0.90f
+    topScrimAlpha: Float = 0.74f,
+    bottomScrimAlpha: Float = 0.94f
 ) {
     val context = LocalContext.current
     val chosen = remember(fileName, fallbackFileName) {

@@ -1,5 +1,7 @@
 package com.piip.android.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,15 +19,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,12 +50,17 @@ import androidx.compose.ui.unit.dp
 import com.piip.android.core.model.AppSettings
 import com.piip.android.core.translate.GeminiLiveTranslator
 import com.piip.android.ui.theme.PiipAccent
+import com.piip.android.ui.theme.PiipBackButton
 import com.piip.android.ui.theme.PiipBackdrop
+import com.piip.android.ui.theme.PiipBorder
 import com.piip.android.ui.theme.PiipGreen
-import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
 import com.piip.android.ui.theme.PiipRed
 import com.piip.android.ui.theme.PiipSurface
+import com.piip.android.ui.theme.PiipSurfaceAlt
+import com.piip.android.ui.theme.PiipText
+import com.piip.android.ui.theme.piipFilterChipColors
+import com.piip.android.ui.theme.piipTextFieldColors
 import com.piip.android.ui.theme.tvFocusBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +73,8 @@ fun SettingsScreen(
     onSave: (AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
+    BackHandler { onBack() }
+
     var geminiKey by remember { mutableStateOf(settings.geminiApiKey) }
     var geminiModel by remember { mutableStateOf(settings.geminiModel) }
     var translationLang by remember { mutableStateOf(settings.translationLanguage) }
@@ -83,26 +91,29 @@ fun SettingsScreen(
         PiipBackdrop(
             fileName = "bg_main.png",
             fallbackFileName = "bg_list.png",
-            topScrimAlpha = 0.78f,
-            bottomScrimAlpha = 0.94f
+            topScrimAlpha = 0.82f,
+            bottomScrimAlpha = 0.95f
         )
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = PiipText,
             topBar = {
                 TopAppBar(
-                    title = { Text("تنظیمات PIIP", fontWeight = FontWeight.Bold) },
+                    title = { Text("تنظیمات PIIP", color = PiipText, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp)) },
                     navigationIcon = {
-                        IconButton(onClick = onBack, modifier = Modifier.tvFocusBorder()) {
-                            PiipIcon(
-                                fileName = "back.png",
-                                fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "بازگشت",
-                                size = 24.dp
-                            )
-                        }
+                        PiipBackButton(
+                            onClick = onBack,
+                            label = "بازگشت",
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.88f))
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PiipSurface.copy(alpha = 0.94f),
+                        titleContentColor = PiipText,
+                        navigationIconContentColor = PiipText,
+                        actionIconContentColor = PiipText
+                    )
                 )
             }
         ) { padding ->
@@ -121,6 +132,7 @@ fun SettingsScreen(
                     onValueChange = { geminiKey = it },
                     label = { Text("Gemini API Key (از aistudio.google.com)") },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -133,7 +145,8 @@ fun SettingsScreen(
                         FilterChip(
                             selected = geminiModel == m,
                             onClick = { geminiModel = m },
-                            label = { Text(m, maxLines = 1) },
+                            colors = piipFilterChipColors(),
+                            label = { Text(m, color = PiipText, maxLines = 1) },
                             modifier = Modifier.tvFocusBorder()
                         )
                     }
@@ -143,6 +156,7 @@ fun SettingsScreen(
                     onValueChange = { geminiModel = it },
                     label = { Text("نام مدل (قابل ویرایش دستی)") },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -155,7 +169,8 @@ fun SettingsScreen(
                         FilterChip(
                             selected = translationLang == code,
                             onClick = { translationLang = code },
-                            label = { Text(label) },
+                            colors = piipFilterChipColors(),
+                            label = { Text(label, color = PiipText) },
                             modifier = Modifier.tvFocusBorder()
                         )
                     }
@@ -164,15 +179,20 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = { onTestGemini(geminiKey, geminiModel, translationLang) },
                     enabled = !isTestingGemini,
+                    border = BorderStroke(1.dp, PiipAccent.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = PiipSurfaceAlt.copy(alpha = 0.9f),
+                        contentColor = PiipText
+                    ),
                     modifier = Modifier.fillMaxWidth().tvFocusBorder()
                 ) {
                     if (isTestingGemini) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PiipAccent)
                     } else {
-                        Icon(Icons.Default.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.NetworkCheck, contentDescription = null, tint = PiipAccent, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text("تست اتصال و اعتبار کلید Gemini")
+                    Text("تست اتصال و اعتبار کلید Gemini", color = PiipText, fontWeight = FontWeight.SemiBold)
                 }
 
                 if (!geminiTestStatus.isNullOrBlank()) {
@@ -180,7 +200,8 @@ fun SettingsScreen(
                     Text(
                         geminiTestStatus,
                         color = if (isOk) PiipGreen else PiipRed,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
@@ -189,7 +210,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("شروع خودکار دوبله هنگام باز کردن کانال", style = MaterialTheme.typography.bodyMedium)
+                    Text("شروع خودکار دوبله هنگام باز کردن کانال", color = PiipText, style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = autoStartDub, onCheckedChange = { autoStartDub = it })
                 }
 
@@ -199,7 +220,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("فیلتر هوشمند سکوت (Silence Gate)", style = MaterialTheme.typography.bodyMedium)
+                        Text("فیلتر هوشمند سکوت (Silence Gate)", color = PiipText, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "بخش‌های بی‌صدا به Gemini فرستاده نمی‌شوند (کاهش هزینه و تأخیر)",
                             style = MaterialTheme.typography.labelSmall,
@@ -209,22 +230,23 @@ fun SettingsScreen(
                     Switch(checked = silenceGate, onCheckedChange = { silenceGate = it })
                 }
 
-                Text("ولوم صدای اصلی کانال هنگام دوبله: ${(chVol * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = PiipMuted)
+                Text("ولوم صدای اصلی کانال هنگام دوبله: ${(chVol * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = PiipText)
                 Slider(value = chVol, onValueChange = { chVol = it }, valueRange = 0f..1f)
 
-                Text("ولوم صدای دوبله: ${(trVol * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = PiipMuted)
+                Text("ولوم صدای دوبله: ${(trVol * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = PiipText)
                 Slider(value = trVol, onValueChange = { trVol = it }, valueRange = 0f..1f)
 
-                Text("حداکثر بافر صف دوبله: ${maxBacklog.toInt()} ثانیه", style = MaterialTheme.typography.bodySmall, color = PiipMuted)
+                Text("حداکثر بافر صف دوبله: ${maxBacklog.toInt()} ثانیه", style = MaterialTheme.typography.bodySmall, color = PiipText)
                 Slider(value = maxBacklog, onValueChange = { maxBacklog = it }, valueRange = 3f..12f, steps = 8)
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(color = PiipBorder, modifier = Modifier.padding(vertical = 4.dp))
                 Text("کلیدهای سرویس زیرنویس", fontWeight = FontWeight.Bold, color = PiipAccent)
                 OutlinedTextField(
                     value = osKey,
                     onValueChange = { osKey = it },
                     label = { Text("OpenSubtitles API Key") },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -232,16 +254,18 @@ fun SettingsScreen(
                     onValueChange = { subDlKey = it },
                     label = { Text("SubDL API Key") },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(color = PiipBorder, modifier = Modifier.padding(vertical = 4.dp))
                 Text("تنظیمات پخش‌کننده", fontWeight = FontWeight.Bold, color = PiipAccent)
                 OutlinedTextField(
                     value = defaultUa,
                     onValueChange = { defaultUa = it },
                     label = { Text("User-Agent پیش‌فرض") },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -267,7 +291,7 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.fillMaxWidth().tvFocusBorder()
                 ) {
-                    Text("ذخیره تنظیمات")
+                    Text("ذخیره تنظیمات", fontWeight = FontWeight.Bold)
                 }
             }
         }

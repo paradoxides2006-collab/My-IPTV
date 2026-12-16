@@ -1,5 +1,6 @@
 package com.piip.android.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +69,7 @@ import com.piip.android.ui.theme.PiipAccent
 import com.piip.android.ui.theme.PiipAssets
 import com.piip.android.ui.theme.PiipBackdrop
 import com.piip.android.ui.theme.PiipBg
+import com.piip.android.ui.theme.PiipBorder
 import com.piip.android.ui.theme.PiipGold
 import com.piip.android.ui.theme.PiipGreen
 import com.piip.android.ui.theme.PiipIcon
@@ -75,6 +78,9 @@ import com.piip.android.ui.theme.PiipRed
 import com.piip.android.ui.theme.PiipSelectableIcon
 import com.piip.android.ui.theme.PiipSurface
 import com.piip.android.ui.theme.PiipSurfaceAlt
+import com.piip.android.ui.theme.PiipText
+import com.piip.android.ui.theme.piipFilterChipColors
+import com.piip.android.ui.theme.piipTextFieldColors
 import com.piip.android.ui.theme.tvFocusBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,12 +105,13 @@ fun HomeScreen(
         PiipBackdrop(
             fileName = "bg_server_list.png",
             fallbackFileName = "bg_main.png",
-            topScrimAlpha = 0.62f,
-            bottomScrimAlpha = 0.90f
+            topScrimAlpha = 0.72f,
+            bottomScrimAlpha = 0.94f
         )
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = PiipText,
             topBar = {
                 TopAppBar(
                     title = {
@@ -116,13 +123,13 @@ fun HomeScreen(
                                         .build(),
                                     contentDescription = "PIIP",
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.height(36.dp)
+                                    modifier = Modifier.height(34.dp)
                                 )
                                 Spacer(Modifier.width(10.dp))
                             }
                             Column {
                                 if (!hasFullLogo) {
-                                    Text("PIIP IPTV", fontWeight = FontWeight.Bold)
+                                    Text("PIIP IPTV", color = PiipText, fontWeight = FontWeight.Bold)
                                 }
                                 Text(
                                     if (isTv) "نسخه Android TV" else "پخش‌کننده Xtream / Stalker / M3U",
@@ -132,22 +139,33 @@ fun HomeScreen(
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.85f)),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PiipSurface.copy(alpha = 0.94f),
+                        titleContentColor = PiipText,
+                        navigationIconContentColor = PiipText,
+                        actionIconContentColor = PiipText
+                    ),
                     actions = {
                         OutlinedButton(
                             onClick = { showAddDialog = true },
+                            border = BorderStroke(1.dp, PiipAccent.copy(alpha = 0.65f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = PiipSurfaceAlt.copy(alpha = 0.9f),
+                                contentColor = PiipText
+                            ),
                             modifier = Modifier.padding(end = 6.dp).tvFocusBorder()
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Add, contentDescription = null, tint = PiipAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("سرور جدید")
+                            Text("سرور جدید", color = PiipText, fontWeight = FontWeight.SemiBold)
                         }
                         IconButton(onClick = onOpenSettings, modifier = Modifier.tvFocusBorder()) {
                             PiipIcon(
                                 fileName = "settings.png",
                                 fallbackVector = Icons.Default.Settings,
                                 contentDescription = "تنظیمات",
-                                size = 26.dp
+                                size = 26.dp,
+                                fallbackTint = PiipText
                             )
                         }
                     }
@@ -157,7 +175,8 @@ fun HomeScreen(
                 if (!isTv) {
                     FloatingActionButton(
                         onClick = { showAddDialog = true },
-                        containerColor = PiipAccent
+                        containerColor = PiipAccent,
+                        contentColor = Color(0xFF062032)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "افزودن سرور")
                     }
@@ -172,14 +191,20 @@ fun HomeScreen(
                 ) {
                     if (state.errorMessage != null) {
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = PiipRed.copy(alpha = 0.25f))) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color(0xFF3F1519),
+                                    contentColor = PiipText
+                                ),
+                                border = BorderStroke(1.dp, PiipRed.copy(alpha = 0.6f))
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(state.errorMessage, color = PiipRed, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = onDismissError) { Text("بستن") }
+                                    Text(state.errorMessage, color = PiipText, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = onDismissError) { Text("بستن", color = PiipRed) }
                                 }
                             }
                         }
@@ -187,14 +212,20 @@ fun HomeScreen(
 
                     if (state.probeResult != null) {
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = PiipGreen.copy(alpha = 0.22f))) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color(0xFF103322),
+                                    contentColor = PiipText
+                                ),
+                                border = BorderStroke(1.dp, PiipGreen.copy(alpha = 0.6f))
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(state.probeResult, color = PiipGreen, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = onDismissProbe) { Text("باشه") }
+                                    Text(state.probeResult, color = PiipText, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = onDismissProbe) { Text("باشه", color = PiipGreen) }
                                 }
                             }
                         }
@@ -202,7 +233,11 @@ fun HomeScreen(
 
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = PiipSurfaceAlt.copy(alpha = 0.86f)),
+                            colors = CardDefaults.cardColors(
+                                containerColor = PiipSurfaceAlt.copy(alpha = 0.92f),
+                                contentColor = PiipText
+                            ),
+                            border = BorderStroke(1.dp, PiipGold.copy(alpha = 0.45f)),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -222,7 +257,7 @@ fun HomeScreen(
                                 )
                                 Spacer(Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("کانال‌های آزاد جهانی (IPTV-org)", fontWeight = FontWeight.Bold)
+                                    Text("کانال‌های آزاد جهانی (IPTV-org)", color = PiipText, fontWeight = FontWeight.Bold)
                                     Text(
                                         "دسترسی مستقیم به فهرست کشورها، دسته‌بندی‌ها و زبان‌ها بدون نیاز به اکانت",
                                         style = MaterialTheme.typography.bodySmall,
@@ -236,6 +271,7 @@ fun HomeScreen(
                     item {
                         Text(
                             "سرورهای من (${state.servers.size})",
+                            color = PiipText,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 6.dp)
@@ -244,14 +280,20 @@ fun HomeScreen(
 
                     if (state.servers.isEmpty()) {
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.86f))) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = PiipSurface.copy(alpha = 0.92f),
+                                    contentColor = PiipText
+                                ),
+                                border = BorderStroke(1.dp, PiipBorder)
+                            ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Icon(Icons.Default.Dns, contentDescription = null, tint = PiipMuted, modifier = Modifier.size(44.dp))
                                     Spacer(Modifier.height(10.dp))
-                                    Text("هنوز سروری اضافه نکرده‌اید", fontWeight = FontWeight.SemiBold)
+                                    Text("هنوز سروری اضافه نکرده‌اید", color = PiipText, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         "دکمه «سرور جدید» را بزنید تا اکانت Xtream Codes، پورتال Stalker (MAC) یا لینک M3U خود را وارد کنید.",
@@ -275,13 +317,13 @@ fun HomeScreen(
 
                 if (state.isLoading) {
                     Box(
-                        modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.78f)),
+                        modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.82f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(color = PiipAccent)
                             Spacer(Modifier.height(12.dp))
-                            Text(state.loadingMessage.ifBlank { "لطفاً صبر کنید..." })
+                            Text(state.loadingMessage.ifBlank { "لطفاً صبر کنید..." }, color = PiipText)
                         }
                     }
                 }
@@ -321,7 +363,11 @@ private fun ServerRowCard(
     val hasEmblem = remember(emblemFile) { PiipAssets.has(context, emblemFile) }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.88f)),
+        colors = CardDefaults.cardColors(
+            containerColor = PiipSurface.copy(alpha = 0.92f),
+            contentColor = PiipText
+        ),
+        border = BorderStroke(1.dp, PiipBorder),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -344,7 +390,7 @@ private fun ServerRowCard(
             } else {
                 Box(
                     modifier = Modifier
-                        .background(badgeColor.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .background(badgeColor.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(server.type.name, color = badgeColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -352,7 +398,7 @@ private fun ServerRowCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(server.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(server.name, color = PiipText, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = when (server.type) {
                     ServerType.XTREAM -> "${server.url}  (${server.username})"
                     ServerType.STALKER -> "${server.url}  [${server.mac}]"
@@ -392,7 +438,10 @@ private fun AddServerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("افزودن منبع IPTV") },
+        containerColor = PiipSurface,
+        titleContentColor = PiipText,
+        textContentColor = PiipText,
+        title = { Text("افزودن منبع IPTV", color = PiipText, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -408,6 +457,7 @@ private fun AddServerDialog(
                         FilterChip(
                             selected = type == t,
                             onClick = { type = t },
+                            colors = piipFilterChipColors(),
                             leadingIcon = {
                                 PiipSelectableIcon(
                                     normalFile = norm,
@@ -415,10 +465,11 @@ private fun AddServerDialog(
                                     selected = type == t,
                                     fallbackVector = Icons.Default.Dns,
                                     contentDescription = null,
-                                    size = 18.dp
+                                    size = 18.dp,
+                                    fallbackTint = PiipText
                                 )
                             },
-                            label = { Text(t.name) }
+                            label = { Text(t.name, color = PiipText) }
                         )
                     }
                 }
@@ -427,6 +478,7 @@ private fun AddServerDialog(
                     onValueChange = { name = it },
                     label = { Text("نام دلخواه سرور") },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -442,6 +494,7 @@ private fun AddServerDialog(
                         )
                     },
                     singleLine = true,
+                    colors = piipTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (type == ServerType.XTREAM) {
@@ -450,6 +503,7 @@ private fun AddServerDialog(
                         onValueChange = { username = it },
                         label = { Text("نام کاربری") },
                         singleLine = true,
+                        colors = piipTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -457,6 +511,7 @@ private fun AddServerDialog(
                         onValueChange = { password = it },
                         label = { Text("رمز عبور") },
                         singleLine = true,
+                        colors = piipTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -466,6 +521,7 @@ private fun AddServerDialog(
                         onValueChange = { mac = it },
                         label = { Text("مک‌آدرس (00:1A:79:XX:XX:XX)") },
                         singleLine = true,
+                        colors = piipTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -475,6 +531,7 @@ private fun AddServerDialog(
                         onValueChange = { xmltv = it },
                         label = { Text("آدرس XMLTV EPG (اختیاری)") },
                         singleLine = true,
+                        colors = piipTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -499,11 +556,11 @@ private fun AddServerDialog(
                     }
                 }
             ) {
-                Text("ذخیره")
+                Text("ذخیره", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("انصراف") }
+            TextButton(onClick = onDismiss) { Text("انصراف", color = PiipMuted) }
         }
     )
 }

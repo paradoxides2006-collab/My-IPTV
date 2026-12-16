@@ -1,5 +1,7 @@
 package com.piip.android.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +22,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
@@ -40,8 +42,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -69,14 +73,19 @@ import com.piip.android.ui.AppUiState
 import com.piip.android.ui.BrowseTab
 import com.piip.android.ui.theme.PiipAccent
 import com.piip.android.ui.theme.PiipAssets
+import com.piip.android.ui.theme.PiipBackButton
 import com.piip.android.ui.theme.PiipBackdrop
 import com.piip.android.ui.theme.PiipBg
+import com.piip.android.ui.theme.PiipBorder
 import com.piip.android.ui.theme.PiipGold
 import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
 import com.piip.android.ui.theme.PiipSelectableIcon
 import com.piip.android.ui.theme.PiipSurface
 import com.piip.android.ui.theme.PiipSurfaceAlt
+import com.piip.android.ui.theme.PiipText
+import com.piip.android.ui.theme.piipFilterChipColors
+import com.piip.android.ui.theme.piipTextFieldColors
 import com.piip.android.ui.theme.tvFocusBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,14 +94,17 @@ fun BrowserScreen(
     state: AppUiState,
     isTv: Boolean,
     onBack: () -> Unit,
+    onHome: () -> Unit,
     onSelectTab: (BrowseTab) -> Unit,
     onSelectGroup: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onToggleFavorite: (MediaItem) -> Unit,
     onPlayItem: (MediaItem, List<MediaItem>) -> Unit,
-    onOpenSeries: (MediaItem) -> Unit,
-    onCloseSeries: () -> Unit
+    onOpenSeries: (MediaItem) -> Unit
 ) {
+    // Handle Android hardware / TV remote Back button gracefully instead of exiting the app
+    BackHandler { onBack() }
+
     val sourceItems = remember(state.activeTab, state.liveItems, state.movieItems, state.seriesItems, state.favorites) {
         when (state.activeTab) {
             BrowseTab.LIVE -> state.liveItems
@@ -132,22 +144,30 @@ fun BrowserScreen(
         }
     }
 
+    val backLabel = when {
+        state.selectedSeries != null -> "سریال‌ها"
+        state.selectedGroup != "همه" -> "همه"
+        else -> "بازگشت"
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         PiipBackdrop(
             fileName = bgFile,
             fallbackFileName = "bg_list.png",
-            topScrimAlpha = 0.72f,
-            bottomScrimAlpha = 0.92f
+            topScrimAlpha = 0.76f,
+            bottomScrimAlpha = 0.94f
         )
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = PiipText,
             topBar = {
                 TopAppBar(
                     title = {
-                        Column {
+                        Column(modifier = Modifier.padding(horizontal = 6.dp)) {
                             Text(
                                 state.selectedSeries?.name ?: state.activeServer?.name ?: "مرورگر IPTV",
+                                color = PiipText,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -161,29 +181,43 @@ fun BrowserScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(
-                            onClick = { if (state.selectedSeries != null) onCloseSeries() else onBack() },
-                            modifier = Modifier.tvFocusBorder()
-                        ) {
-                            PiipIcon(
-                                fileName = "back.png",
-                                fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "بازگشت",
-                                size = 24.dp
-                            )
+                        PiipBackButton(
+                            onClick = onBack,
+                            label = backLabel,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    },
+                    actions = {
+                        IconButton(onClick = onHome, modifier = Modifier.tvFocusBorder()) {
+                            Icon(Icons.Default.Home, contentDescription = "صفحه اصلی", tint = PiipText)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.86f))
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PiipSurface.copy(alpha = 0.94f),
+                        titleContentColor = PiipText,
+                        navigationIconContentColor = PiipText,
+                        actionIconContentColor = PiipText
+                    )
                 )
             },
             bottomBar = {
                 if (!isTv && state.selectedSeries == null) {
-                    NavigationBar(containerColor = PiipSurface.copy(alpha = 0.92f)) {
+                    NavigationBar(
+                        containerColor = PiipSurface.copy(alpha = 0.96f),
+                        contentColor = PiipText
+                    ) {
                         BrowseTab.entries.forEach { tab ->
                             val (norm, sel, vec) = tabAssets(tab)
                             NavigationBarItem(
                                 selected = state.activeTab == tab,
                                 onClick = { onSelectTab(tab) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = PiipAccent,
+                                    selectedTextColor = PiipAccent,
+                                    indicatorColor = Color(0xFF0C4A6E),
+                                    unselectedIconColor = PiipMuted,
+                                    unselectedTextColor = PiipMuted
+                                ),
                                 icon = {
                                     PiipSelectableIcon(
                                         normalFile = norm,
@@ -191,7 +225,8 @@ fun BrowserScreen(
                                         selected = state.activeTab == tab,
                                         fallbackVector = vec,
                                         contentDescription = tab.titleFa,
-                                        size = 26.dp
+                                        size = 26.dp,
+                                        fallbackTint = if (state.activeTab == tab) PiipAccent else PiipMuted
                                     )
                                 },
                                 label = { Text(tab.titleFa, maxLines = 1) }
@@ -203,12 +238,23 @@ fun BrowserScreen(
         ) { padding ->
             Row(modifier = Modifier.fillMaxSize().padding(padding)) {
                 if (isTv && state.selectedSeries == null) {
-                    NavigationRail(containerColor = PiipSurface.copy(alpha = 0.88f), modifier = Modifier.fillMaxHeight()) {
+                    NavigationRail(
+                        containerColor = PiipSurface.copy(alpha = 0.94f),
+                        contentColor = PiipText,
+                        modifier = Modifier.fillMaxHeight()
+                    ) {
                         BrowseTab.entries.forEach { tab ->
                             val (norm, sel, vec) = tabAssets(tab)
                             NavigationRailItem(
                                 selected = state.activeTab == tab,
                                 onClick = { onSelectTab(tab) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = PiipAccent,
+                                    selectedTextColor = PiipAccent,
+                                    indicatorColor = Color(0xFF0C4A6E),
+                                    unselectedIconColor = PiipMuted,
+                                    unselectedTextColor = PiipMuted
+                                ),
                                 icon = {
                                     PiipSelectableIcon(
                                         normalFile = norm,
@@ -216,7 +262,8 @@ fun BrowserScreen(
                                         selected = state.activeTab == tab,
                                         fallbackVector = vec,
                                         contentDescription = tab.titleFa,
-                                        size = 28.dp
+                                        size = 28.dp,
+                                        fallbackTint = if (state.activeTab == tab) PiipAccent else PiipMuted
                                     )
                                 },
                                 label = { Text(tab.titleFa) },
@@ -239,9 +286,10 @@ fun BrowserScreen(
                             OutlinedTextField(
                                 value = state.searchQuery,
                                 onValueChange = onSearchChange,
-                                placeholder = { Text("جست‌وجو در کانال‌ها، فیلم‌ها و سریال‌ها...") },
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                placeholder = { Text("جست‌وجو در کانال‌ها، فیلم‌ها و سریال‌ها...", color = PiipMuted) },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = PiipAccent) },
                                 singleLine = true,
+                                colors = piipTextFieldColors(),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                             )
 
@@ -254,7 +302,8 @@ fun BrowserScreen(
                                         FilterChip(
                                             selected = state.selectedGroup == g,
                                             onClick = { onSelectGroup(g) },
-                                            label = { Text(g, maxLines = 1) },
+                                            colors = piipFilterChipColors(),
+                                            label = { Text(g, color = PiipText, maxLines = 1) },
                                             modifier = Modifier.tvFocusBorder()
                                         )
                                     }
@@ -286,13 +335,13 @@ fun BrowserScreen(
 
                     if (state.isLoading) {
                         Box(
-                            modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.78f)),
+                            modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.82f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(color = PiipAccent)
                                 Spacer(Modifier.height(10.dp))
-                                Text(state.loadingMessage.ifBlank { "در حال بارگذاری..." })
+                                Text(state.loadingMessage.ifBlank { "در حال بارگذاری..." }, color = PiipText)
                             }
                         }
                     }
@@ -314,7 +363,11 @@ private fun MediaRowCard(
     val hasNoCover = remember { PiipAssets.has(context, "nocover.jpg") }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.86f)),
+        colors = CardDefaults.cardColors(
+            containerColor = PiipSurface.copy(alpha = 0.92f),
+            contentColor = PiipText
+        ),
+        border = BorderStroke(1.dp, PiipBorder.copy(alpha = 0.7f)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -358,7 +411,7 @@ private fun MediaRowCard(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(item.label(), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.label(), color = PiipText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val meta = buildList {
                         if (item.group.isNotBlank()) add(item.group)
                         if (item.rating.isNotBlank()) add("★ ${item.rating}")
@@ -405,7 +458,13 @@ private fun SeriesDetailView(
     ) {
         if (series.plot.isNotBlank()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.88f))) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = PiipSurface.copy(alpha = 0.92f),
+                        contentColor = PiipText
+                    ),
+                    border = BorderStroke(1.dp, PiipBorder)
+                ) {
                     Text(series.plot, style = MaterialTheme.typography.bodySmall, color = PiipMuted, modifier = Modifier.padding(12.dp))
                 }
             }
@@ -423,7 +482,11 @@ private fun SeriesDetailView(
             items(episodes, key = { it.uniqueKey() }) { ep ->
                 val resume = resumeMap[ep.resumeKey()]
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.88f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = PiipSurface.copy(alpha = 0.92f),
+                        contentColor = PiipText
+                    ),
+                    border = BorderStroke(1.dp, PiipBorder.copy(alpha = 0.7f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .tvFocusBorder()
@@ -437,7 +500,7 @@ private fun SeriesDetailView(
                             Icon(Icons.Default.PlayArrow, contentDescription = null, tint = PiipAccent)
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(ep.label(), fontWeight = FontWeight.Medium)
+                                Text(ep.label(), color = PiipText, fontWeight = FontWeight.Medium)
                                 if (ep.plot.isNotBlank()) {
                                     Text(ep.plot, style = MaterialTheme.typography.bodySmall, color = PiipMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
@@ -465,31 +528,36 @@ fun IptvOrgScreen(
     onChangeKind: (String) -> Unit,
     onSelectEntry: (IptvOrgEntry) -> Unit
 ) {
+    BackHandler { onBack() }
+
     val kinds = listOf("countries" to "کشورها", "categories" to "دسته‌بندی‌ها", "languages" to "زبان‌ها", "regions" to "مناطق")
     Box(modifier = Modifier.fillMaxSize()) {
         PiipBackdrop(
             fileName = "bg_list.png",
             fallbackFileName = "bg_m3u.png",
-            topScrimAlpha = 0.72f,
-            bottomScrimAlpha = 0.92f
+            topScrimAlpha = 0.76f,
+            bottomScrimAlpha = 0.94f
         )
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = PiipText,
             topBar = {
                 TopAppBar(
-                    title = { Text("فهرست آزاد IPTV-org", fontWeight = FontWeight.Bold) },
+                    title = { Text("فهرست آزاد IPTV-org", color = PiipText, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp)) },
                     navigationIcon = {
-                        IconButton(onClick = onBack, modifier = Modifier.tvFocusBorder()) {
-                            PiipIcon(
-                                fileName = "back.png",
-                                fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "بازگشت",
-                                size = 24.dp
-                            )
-                        }
+                        PiipBackButton(
+                            onClick = onBack,
+                            label = "بازگشت",
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.86f))
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PiipSurface.copy(alpha = 0.94f),
+                        titleContentColor = PiipText,
+                        navigationIconContentColor = PiipText,
+                        actionIconContentColor = PiipText
+                    )
                 )
             }
         ) { padding ->
@@ -502,14 +570,19 @@ fun IptvOrgScreen(
                         FilterChip(
                             selected = state.iptvOrgKind == code,
                             onClick = { onChangeKind(code) },
-                            label = { Text(label) },
+                            colors = piipFilterChipColors(),
+                            label = { Text(label, color = PiipText) },
                             modifier = Modifier.tvFocusBorder()
                         )
                     }
                 }
                 if (state.isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = PiipAccent)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = PiipAccent)
+                            Spacer(Modifier.height(10.dp))
+                            Text(state.loadingMessage.ifBlank { "در حال بارگذاری..." }, color = PiipText)
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -518,7 +591,11 @@ fun IptvOrgScreen(
                     ) {
                         items(state.iptvOrgEntries, key = { "${it.kind}:${it.code}" }) { entry ->
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.86f)),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = PiipSurface.copy(alpha = 0.92f),
+                                    contentColor = PiipText
+                                ),
+                                border = BorderStroke(1.dp, PiipBorder.copy(alpha = 0.7f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .tvFocusBorder()
@@ -538,7 +615,7 @@ fun IptvOrgScreen(
                                             fallbackTint = PiipGold
                                         )
                                         Spacer(Modifier.width(10.dp))
-                                        Text(entry.name, fontWeight = FontWeight.Medium)
+                                        Text(entry.name, color = PiipText, fontWeight = FontWeight.Medium)
                                     }
                                     Text(entry.code.uppercase(), style = MaterialTheme.typography.labelSmall, color = PiipMuted)
                                 }

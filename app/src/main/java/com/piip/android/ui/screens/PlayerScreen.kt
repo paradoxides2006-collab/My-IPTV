@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Forward30
 import androidx.compose.material.icons.filled.GraphicEq
@@ -94,12 +93,14 @@ import com.piip.android.core.translate.GeminiLiveTranslator
 import com.piip.android.core.translate.TranslationAudioMixer
 import com.piip.android.ui.AppUiState
 import com.piip.android.ui.theme.PiipAccent
+import com.piip.android.ui.theme.PiipBackButton
 import com.piip.android.ui.theme.PiipGold
 import com.piip.android.ui.theme.PiipGreen
-import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
 import com.piip.android.ui.theme.PiipRed
 import com.piip.android.ui.theme.PiipSelectableIcon
+import com.piip.android.ui.theme.PiipSurface
+import com.piip.android.ui.theme.PiipText
 import com.piip.android.ui.theme.tvFocusBorder
 import kotlinx.coroutines.delay
 
@@ -282,7 +283,7 @@ fun PlayerScreen(
     BackHandler {
         when {
             showDubPanel -> showDubPanel = false
-            showControls -> showControls = false
+            showSubtitleDialog -> showSubtitleDialog = false
             else -> onClose()
         }
     }
@@ -363,7 +364,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(14.dp)
-                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -375,7 +376,7 @@ fun PlayerScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     if (dubSpeechActive) "دوبله فارسی" else dubStatus.take(26),
-                    color = Color.White,
+                    color = PiipText,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -392,7 +393,7 @@ fun PlayerScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+                    .background(Color.Black.copy(alpha = 0.88f), RoundedCornerShape(14.dp))
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -404,7 +405,7 @@ fun PlayerScreen(
                         exoPlayer.prepare()
                         exoPlayer.playWhenReady = true
                     }) { Text("تلاش مجدد") }
-                    TextButton(onClick = onClose) { Text("بازگشت") }
+                    TextButton(onClick = onClose) { Text("بازگشت", color = PiipText) }
                 }
             }
         }
@@ -414,22 +415,14 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)))
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.9f), Color.Transparent)))
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onClose, modifier = Modifier.tvFocusBorder()) {
-                    PiipIcon(
-                        fileName = "back.png",
-                        fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "خروج",
-                        size = 24.dp,
-                        fallbackTint = Color.White
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
+                PiipBackButton(onClick = onClose, label = "بازگشت")
+                Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(item.label(), color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.label(), color = PiipText, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val subLine = if (dubEnabled) "${item.group} • دوبله: $dubStatus" else item.group
                     Text(subLine, color = if (dubEnabled) PiipGold else PiipMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -443,7 +436,7 @@ fun PlayerScreen(
                     },
                     modifier = Modifier.tvFocusBorder()
                 ) {
-                    Icon(Icons.Default.AspectRatio, contentDescription = "نسبت تصویر", tint = Color.White)
+                    Icon(Icons.Default.AspectRatio, contentDescription = "نسبت تصویر", tint = PiipText)
                 }
                 IconButton(
                     onClick = {
@@ -452,7 +445,7 @@ fun PlayerScreen(
                     },
                     modifier = Modifier.tvFocusBorder()
                 ) {
-                    Icon(Icons.Default.Subtitles, contentDescription = "زیرنویس", tint = Color.White)
+                    Icon(Icons.Default.Subtitles, contentDescription = "زیرنویس", tint = PiipText)
                 }
                 IconButton(
                     onClick = { showDubPanel = true },
@@ -474,7 +467,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
                     .padding(16.dp)
             ) {
                 if (currentProg != null) {
@@ -496,7 +489,7 @@ fun PlayerScreen(
                         onValueChange = { frac -> exoPlayer.seekTo((frac * durationMs).toLong()) }
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(humanDuration((positionMs / 1000L).toInt()), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Text(humanDuration((positionMs / 1000L).toInt()), color = PiipText, style = MaterialTheme.typography.labelSmall)
                         Text(humanDuration((durationMs / 1000L).toInt()), color = PiipMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -508,12 +501,12 @@ fun PlayerScreen(
                 ) {
                     if (state.playingList.size > 1) {
                         IconButton(onClick = { onZap(-1) }, modifier = Modifier.tvFocusBorder()) {
-                            Icon(Icons.Default.SkipPrevious, contentDescription = "قبلی", tint = Color.White)
+                            Icon(Icons.Default.SkipPrevious, contentDescription = "قبلی", tint = PiipText)
                         }
                     }
                     if (item.seekable) {
                         IconButton(onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 60_000L).coerceAtLeast(0L)) }, modifier = Modifier.tvFocusBorder()) {
-                            Icon(Icons.Default.Replay, contentDescription = "۶۰ ثانیه عقب", tint = Color.White)
+                            Icon(Icons.Default.Replay, contentDescription = "۶۰ ثانیه عقب", tint = PiipText)
                         }
                     }
                     IconButton(
@@ -528,12 +521,12 @@ fun PlayerScreen(
                     }
                     if (item.seekable) {
                         IconButton(onClick = { exoPlayer.seekTo((exoPlayer.currentPosition + 60_000L).coerceAtMost(durationMs)) }, modifier = Modifier.tvFocusBorder()) {
-                            Icon(Icons.Default.Forward30, contentDescription = "۶۰ ثانیه جلو", tint = Color.White)
+                            Icon(Icons.Default.Forward30, contentDescription = "۶۰ ثانیه جلو", tint = PiipText)
                         }
                     }
                     if (state.playingList.size > 1) {
                         IconButton(onClick = { onZap(1) }, modifier = Modifier.tvFocusBorder()) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "بعدی", tint = Color.White)
+                            Icon(Icons.Default.SkipNext, contentDescription = "بعدی", tint = PiipText)
                         }
                     }
                 }
@@ -547,11 +540,14 @@ fun PlayerScreen(
                 onUpdateLiveVolumes(chVolume, trVolume)
                 showDubPanel = false
             },
+            containerColor = PiipSurface,
+            titleContentColor = PiipText,
+            textContentColor = PiipText,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.GraphicEq, contentDescription = null, tint = PiipGold)
                     Spacer(Modifier.width(8.dp))
-                    Text("دوبله زنده فارسی (Gemini)")
+                    Text("دوبله زنده فارسی (Gemini)", color = PiipText, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
@@ -569,7 +565,7 @@ fun PlayerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("فعال‌سازی دوبله هم‌زمان", fontWeight = FontWeight.Bold)
+                                Text("فعال‌سازی دوبله هم‌زمان", color = PiipText, fontWeight = FontWeight.Bold)
                                 Text("وضعیت: $dubStatus", style = MaterialTheme.typography.bodySmall, color = PiipGold)
                             }
                             Switch(
@@ -586,14 +582,14 @@ fun PlayerScreen(
                             )
                         }
 
-                        Text("ولوم صدای اصلی کانال: ${(chVolume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                        Text("ولوم صدای اصلی کانال: ${(chVolume * 100).toInt()}%", color = PiipText, style = MaterialTheme.typography.bodySmall)
                         Slider(
                             value = chVolume,
                             onValueChange = { chVolume = it },
                             valueRange = 0f..1f
                         )
 
-                        Text("ولوم صدای دوبله: ${(trVolume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                        Text("ولوم صدای دوبله: ${(trVolume * 100).toInt()}%", color = PiipText, style = MaterialTheme.typography.bodySmall)
                         Slider(
                             value = trVolume,
                             onValueChange = { trVolume = it },
@@ -608,7 +604,7 @@ fun PlayerScreen(
                         onUpdateLiveVolumes(chVolume, trVolume)
                         showDubPanel = false
                     }
-                ) { Text("بستن") }
+                ) { Text("بستن", fontWeight = FontWeight.Bold) }
             }
         )
     }
@@ -616,7 +612,10 @@ fun PlayerScreen(
     if (showSubtitleDialog) {
         AlertDialog(
             onDismissRequest = { showSubtitleDialog = false },
-            title = { Text("زیرنویس آنلاین (OpenSubtitles / SubDL)") },
+            containerColor = PiipSurface,
+            titleContentColor = PiipText,
+            textContentColor = PiipText,
+            title = { Text("زیرنویس آنلاین (OpenSubtitles / SubDL)", color = PiipText, fontWeight = FontWeight.Bold) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth().height(260.dp)) {
                     if (state.subtitleStatus.isNotBlank()) {
@@ -627,9 +626,10 @@ fun PlayerScreen(
                         items(state.subtitleCandidates) { cand ->
                             Text(
                                 text = cand.label(),
+                                color = PiipText,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(8.dp))
                                     .clickable {
                                         onApplySubtitle(cand)
                                         showSubtitleDialog = false
@@ -643,7 +643,7 @@ fun PlayerScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSubtitleDialog = false }) { Text("بستن") }
+                TextButton(onClick = { showSubtitleDialog = false }) { Text("بستن", color = PiipAccent) }
             }
         )
     }

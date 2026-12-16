@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                             isTv = isTv,
                             onAddOrEditServer = vm::saveServer,
                             onDeleteServer = vm::deleteServer,
-                            onOpenServer = vm::openServer,
+                            onOpenServer = { vm.openServer(it, AppRoute.HOME) },
                             onProbeServer = vm::probeServer,
                             onOpenIptvOrg = { vm.openIptvOrg("countries") },
                             onOpenSettings = { vm.navigate(AppRoute.SETTINGS) },
@@ -69,14 +69,14 @@ class MainActivity : ComponentActivity() {
                         AppRoute.BROWSER -> BrowserScreen(
                             state = state,
                             isTv = isTv,
-                            onBack = { vm.navigate(AppRoute.HOME) },
+                            onBack = vm::navigateBackFromBrowser,
+                            onHome = { vm.navigate(AppRoute.HOME) },
                             onSelectTab = vm::selectTab,
                             onSelectGroup = vm::setSelectedGroup,
                             onSearchChange = vm::setSearchQuery,
                             onToggleFavorite = vm::toggleFavorite,
                             onPlayItem = vm::playItem,
-                            onOpenSeries = vm::openSeries,
-                            onCloseSeries = vm::closeSeries
+                            onOpenSeries = vm::openSeries
                         )
                         AppRoute.IPTVORG -> IptvOrgScreen(
                             state = state,
