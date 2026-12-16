@@ -1,0 +1,2 @@
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class com.piip.android.core.model.** { *; }
