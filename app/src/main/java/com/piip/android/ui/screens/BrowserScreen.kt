@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
@@ -51,21 +52,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.piip.android.core.model.MediaItem
 import com.piip.android.core.model.MediaKind
+import com.piip.android.core.model.ServerType
 import com.piip.android.core.model.humanDuration
 import com.piip.android.core.providers.IptvOrgEntry
 import com.piip.android.ui.AppUiState
 import com.piip.android.ui.BrowseTab
 import com.piip.android.ui.theme.PiipAccent
+import com.piip.android.ui.theme.PiipAssets
+import com.piip.android.ui.theme.PiipBackdrop
 import com.piip.android.ui.theme.PiipBg
 import com.piip.android.ui.theme.PiipGold
+import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
+import com.piip.android.ui.theme.PiipSelectableIcon
 import com.piip.android.ui.theme.PiipSurface
 import com.piip.android.ui.theme.PiipSurfaceAlt
 import com.piip.android.ui.theme.tvFocusBorder
@@ -107,143 +116,184 @@ fun BrowserScreen(
         }
     }
 
-    val tabIcon: (BrowseTab) -> androidx.compose.ui.graphics.vector.ImageVector = { tab ->
+    val bgFile = when (state.activeServer?.type) {
+        ServerType.XTREAM -> "bg_xtream.png"
+        ServerType.STALKER -> "bg_stalker.png"
+        ServerType.M3U -> "bg_m3u.png"
+        null -> "bg_list.png"
+    }
+
+    val tabAssets: (BrowseTab) -> Triple<String, String, androidx.compose.ui.graphics.vector.ImageVector> = { tab ->
         when (tab) {
-            BrowseTab.LIVE -> Icons.Default.LiveTv
-            BrowseTab.MOVIES -> Icons.Default.Movie
-            BrowseTab.SERIES -> Icons.Default.Tv
-            BrowseTab.FAVORITES -> Icons.Default.Star
+            BrowseTab.LIVE -> Triple("live.png", "live_s.png", Icons.Default.LiveTv)
+            BrowseTab.MOVIES -> Triple("movies.png", "movies_s.png", Icons.Default.Movie)
+            BrowseTab.SERIES -> Triple("series.png", "series_s.png", Icons.Default.Tv)
+            BrowseTab.FAVORITES -> Triple("bouquets.png", "bouquets_s.png", Icons.Default.Star)
         }
     }
 
-    Scaffold(
-        containerColor = PiipBg,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            state.selectedSeries?.name ?: state.activeServer?.name ?: "مرورگر IPTV",
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val sub = buildString {
-                            append(state.activeTab.titleFa)
-                            append(" (${filtered.size})")
-                            if (state.serverExpiry.isNotBlank()) append(" • انقضا: ${state.serverExpiry}")
+    Box(modifier = Modifier.fillMaxSize()) {
+        PiipBackdrop(
+            fileName = bgFile,
+            fallbackFileName = "bg_list.png",
+            topScrimAlpha = 0.72f,
+            bottomScrimAlpha = 0.92f
+        )
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                state.selectedSeries?.name ?: state.activeServer?.name ?: "مرورگر IPTV",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val sub = buildString {
+                                append(state.activeTab.titleFa)
+                                append(" (${filtered.size})")
+                                if (state.serverExpiry.isNotBlank()) append(" • انقضا: ${state.serverExpiry}")
+                            }
+                            Text(sub, style = MaterialTheme.typography.labelSmall, color = PiipMuted)
                         }
-                        Text(sub, style = MaterialTheme.typography.labelSmall, color = PiipMuted)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = { if (state.selectedSeries != null) onCloseSeries() else onBack() },
-                        modifier = Modifier.tvFocusBorder()
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface)
-            )
-        },
-        bottomBar = {
-            if (!isTv && state.selectedSeries == null) {
-                NavigationBar(containerColor = PiipSurface) {
-                    BrowseTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = state.activeTab == tab,
-                            onClick = { onSelectTab(tab) },
-                            icon = { Icon(tabIcon(tab), contentDescription = tab.titleFa) },
-                            label = { Text(tab.titleFa, maxLines = 1) }
-                        )
-                    }
-                }
-            }
-        }
-    ) { padding ->
-        Row(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (isTv && state.selectedSeries == null) {
-                NavigationRail(containerColor = PiipSurface, modifier = Modifier.fillMaxHeight()) {
-                    BrowseTab.entries.forEach { tab ->
-                        NavigationRailItem(
-                            selected = state.activeTab == tab,
-                            onClick = { onSelectTab(tab) },
-                            icon = { Icon(tabIcon(tab), contentDescription = tab.titleFa) },
-                            label = { Text(tab.titleFa) },
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = { if (state.selectedSeries != null) onCloseSeries() else onBack() },
                             modifier = Modifier.tvFocusBorder()
-                        )
+                        ) {
+                            PiipIcon(
+                                fileName = "back.png",
+                                fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "بازگشت",
+                                size = 24.dp
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.86f))
+                )
+            },
+            bottomBar = {
+                if (!isTv && state.selectedSeries == null) {
+                    NavigationBar(containerColor = PiipSurface.copy(alpha = 0.92f)) {
+                        BrowseTab.entries.forEach { tab ->
+                            val (norm, sel, vec) = tabAssets(tab)
+                            NavigationBarItem(
+                                selected = state.activeTab == tab,
+                                onClick = { onSelectTab(tab) },
+                                icon = {
+                                    PiipSelectableIcon(
+                                        normalFile = norm,
+                                        selectedFile = sel,
+                                        selected = state.activeTab == tab,
+                                        fallbackVector = vec,
+                                        contentDescription = tab.titleFa,
+                                        size = 26.dp
+                                    )
+                                },
+                                label = { Text(tab.titleFa, maxLines = 1) }
+                            )
+                        }
                     }
                 }
             }
+        ) { padding ->
+            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+                if (isTv && state.selectedSeries == null) {
+                    NavigationRail(containerColor = PiipSurface.copy(alpha = 0.88f), modifier = Modifier.fillMaxHeight()) {
+                        BrowseTab.entries.forEach { tab ->
+                            val (norm, sel, vec) = tabAssets(tab)
+                            NavigationRailItem(
+                                selected = state.activeTab == tab,
+                                onClick = { onSelectTab(tab) },
+                                icon = {
+                                    PiipSelectableIcon(
+                                        normalFile = norm,
+                                        selectedFile = sel,
+                                        selected = state.activeTab == tab,
+                                        fallbackVector = vec,
+                                        contentDescription = tab.titleFa,
+                                        size = 28.dp
+                                    )
+                                },
+                                label = { Text(tab.titleFa) },
+                                modifier = Modifier.tvFocusBorder()
+                            )
+                        }
+                    }
+                }
 
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                if (state.selectedSeries != null) {
-                    SeriesDetailView(
-                        series = state.selectedSeries,
-                        seasons = state.seriesSeasons,
-                        resumeMap = state.resumeMap,
-                        onPlayEpisode = { ep, allEps -> onPlayItem(ep, allEps) }
-                    )
-                } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        OutlinedTextField(
-                            value = state.searchQuery,
-                            onValueChange = onSearchChange,
-                            placeholder = { Text("جست‌وجو در کانال‌ها، فیلم‌ها و سریال‌ها...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    if (state.selectedSeries != null) {
+                        SeriesDetailView(
+                            series = state.selectedSeries,
+                            seasons = state.seriesSeasons,
+                            resumeMap = state.resumeMap,
+                            onPlayEpisode = { ep, allEps -> onPlayItem(ep, allEps) }
                         )
+                    } else {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            OutlinedTextField(
+                                value = state.searchQuery,
+                                onValueChange = onSearchChange,
+                                placeholder = { Text("جست‌وجو در کانال‌ها، فیلم‌ها و سریال‌ها...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
 
-                        if (groups.size > 1) {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            if (groups.size > 1) {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(groups) { g ->
+                                        FilterChip(
+                                            selected = state.selectedGroup == g,
+                                            onClick = { onSelectGroup(g) },
+                                            label = { Text(g, maxLines = 1) },
+                                            modifier = Modifier.tvFocusBorder()
+                                        )
+                                    }
+                                }
+                            }
+
+                            LazyColumn(
+                                contentPadding = PaddingValues(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
                             ) {
-                                items(groups) { g ->
-                                    FilterChip(
-                                        selected = state.selectedGroup == g,
-                                        onClick = { onSelectGroup(g) },
-                                        label = { Text(g, maxLines = 1) },
-                                        modifier = Modifier.tvFocusBorder()
+                                items(filtered, key = { it.uniqueKey() }) { item ->
+                                    val isFav = item.uniqueKey() in state.favorites
+                                    val resume = state.resumeMap[item.resumeKey()]
+                                    MediaRowCard(
+                                        item = item,
+                                        isFavorite = isFav,
+                                        resumeProgress = resume?.progress ?: 0f,
+                                        onClick = {
+                                            if (item.kind == MediaKind.SERIES) onOpenSeries(item)
+                                            else onPlayItem(item, filtered)
+                                        },
+                                        onToggleFavorite = { onToggleFavorite(item) }
                                     )
                                 }
                             }
                         }
-
-                        LazyColumn(
-                            contentPadding = PaddingValues(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filtered, key = { it.uniqueKey() }) { item ->
-                                val isFav = item.uniqueKey() in state.favorites
-                                val resume = state.resumeMap[item.resumeKey()]
-                                MediaRowCard(
-                                    item = item,
-                                    isFavorite = isFav,
-                                    resumeProgress = resume?.progress ?: 0f,
-                                    onClick = {
-                                        if (item.kind == MediaKind.SERIES) onOpenSeries(item)
-                                        else onPlayItem(item, filtered)
-                                    },
-                                    onToggleFavorite = { onToggleFavorite(item) }
-                                )
-                            }
-                        }
                     }
-                }
 
-                if (state.isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.78f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = PiipAccent)
-                            Spacer(Modifier.height(10.dp))
-                            Text(state.loadingMessage.ifBlank { "در حال بارگذاری..." })
+                    if (state.isLoading) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.78f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator(color = PiipAccent)
+                                Spacer(Modifier.height(10.dp))
+                                Text(state.loadingMessage.ifBlank { "در حال بارگذاری..." })
+                            }
                         }
                     }
                 }
@@ -260,8 +310,11 @@ private fun MediaRowCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
+    val context = LocalContext.current
+    val hasNoCover = remember { PiipAssets.has(context, "nocover.jpg") }
+
     Card(
-        colors = CardDefaults.cardColors(containerColor = PiipSurface),
+        colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.86f)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -275,14 +328,22 @@ private fun MediaRowCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(54.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(PiipSurfaceAlt),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (item.logo.isNotBlank()) {
+                    val imgModel = when {
+                        item.logo.isNotBlank() -> item.logo
+                        hasNoCover -> PiipAssets.uri("nocover.jpg")
+                        else -> null
+                    }
+                    if (imgModel != null) {
                         AsyncImage(
-                            model = item.logo,
+                            model = ImageRequest.Builder(context)
+                                .data(imgModel)
+                                .crossfade(true)
+                                .build(),
                             contentDescription = item.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -344,7 +405,7 @@ private fun SeriesDetailView(
     ) {
         if (series.plot.isNotBlank()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = PiipSurface)) {
+                Card(colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.88f))) {
                     Text(series.plot, style = MaterialTheme.typography.bodySmall, color = PiipMuted, modifier = Modifier.padding(12.dp))
                 }
             }
@@ -362,7 +423,7 @@ private fun SeriesDetailView(
             items(episodes, key = { it.uniqueKey() }) { ep ->
                 val resume = resumeMap[ep.resumeKey()]
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PiipSurface),
+                    colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.88f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .tvFocusBorder()
@@ -405,58 +466,82 @@ fun IptvOrgScreen(
     onSelectEntry: (IptvOrgEntry) -> Unit
 ) {
     val kinds = listOf("countries" to "کشورها", "categories" to "دسته‌بندی‌ها", "languages" to "زبان‌ها", "regions" to "مناطق")
-    Scaffold(
-        containerColor = PiipBg,
-        topBar = {
-            TopAppBar(
-                title = { Text("فهرست آزاد IPTV-org", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.tvFocusBorder()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface)
-            )
-        }
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyRow(
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(kinds) { (code, label) ->
-                    FilterChip(
-                        selected = state.iptvOrgKind == code,
-                        onClick = { onChangeKind(code) },
-                        label = { Text(label) },
-                        modifier = Modifier.tvFocusBorder()
-                    )
-                }
+    Box(modifier = Modifier.fillMaxSize()) {
+        PiipBackdrop(
+            fileName = "bg_list.png",
+            fallbackFileName = "bg_m3u.png",
+            topScrimAlpha = 0.72f,
+            bottomScrimAlpha = 0.92f
+        )
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text("فهرست آزاد IPTV-org", fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack, modifier = Modifier.tvFocusBorder()) {
+                            PiipIcon(
+                                fileName = "back.png",
+                                fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "بازگشت",
+                                size = 24.dp
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.86f))
+                )
             }
-            if (state.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PiipAccent)
-                }
-            } else {
-                LazyColumn(
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                LazyRow(
                     contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(state.iptvOrgEntries, key = { "${it.kind}:${it.code}" }) { entry ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = PiipSurface),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .tvFocusBorder()
-                                .clickable { onSelectEntry(entry) }
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    items(kinds) { (code, label) ->
+                        FilterChip(
+                            selected = state.iptvOrgKind == code,
+                            onClick = { onChangeKind(code) },
+                            label = { Text(label) },
+                            modifier = Modifier.tvFocusBorder()
+                        )
+                    }
+                }
+                if (state.isLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = PiipAccent)
+                    }
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.iptvOrgEntries, key = { "${it.kind}:${it.code}" }) { entry ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.86f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tvFocusBorder()
+                                    .clickable { onSelectEntry(entry) }
                             ) {
-                                Text(entry.name, fontWeight = FontWeight.Medium)
-                                Text(entry.code.uppercase(), style = MaterialTheme.typography.labelSmall, color = PiipMuted)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        PiipIcon(
+                                            fileName = "folder.png",
+                                            fallbackVector = Icons.Default.Folder,
+                                            contentDescription = null,
+                                            size = 22.dp,
+                                            fallbackTint = PiipGold
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(entry.name, fontWeight = FontWeight.Medium)
+                                    }
+                                    Text(entry.code.uppercase(), style = MaterialTheme.typography.labelSmall, color = PiipMuted)
+                                }
                             }
                         }
                     }

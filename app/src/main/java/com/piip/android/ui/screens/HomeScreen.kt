@@ -51,19 +51,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.piip.android.core.model.ServerProfile
 import com.piip.android.core.model.ServerType
 import com.piip.android.core.providers.M3uClient
 import com.piip.android.ui.AppUiState
 import com.piip.android.ui.theme.PiipAccent
+import com.piip.android.ui.theme.PiipAssets
+import com.piip.android.ui.theme.PiipBackdrop
 import com.piip.android.ui.theme.PiipBg
 import com.piip.android.ui.theme.PiipGold
 import com.piip.android.ui.theme.PiipGreen
+import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
 import com.piip.android.ui.theme.PiipRed
+import com.piip.android.ui.theme.PiipSelectableIcon
 import com.piip.android.ui.theme.PiipSurface
 import com.piip.android.ui.theme.PiipSurfaceAlt
 import com.piip.android.ui.theme.tvFocusBorder
@@ -83,160 +92,197 @@ fun HomeScreen(
     onDismissProbe: () -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val hasFullLogo = remember { PiipAssets.has(context, "piip_logo_full.png") }
 
-    Scaffold(
-        containerColor = PiipBg,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("PIIP IPTV", fontWeight = FontWeight.Bold)
+    Box(modifier = Modifier.fillMaxSize()) {
+        PiipBackdrop(
+            fileName = "bg_server_list.png",
+            fallbackFileName = "bg_main.png",
+            topScrimAlpha = 0.62f,
+            bottomScrimAlpha = 0.90f
+        )
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (hasFullLogo) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(PiipAssets.uri("piip_logo_full.png"))
+                                        .build(),
+                                    contentDescription = "PIIP",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.height(36.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            Column {
+                                if (!hasFullLogo) {
+                                    Text("PIIP IPTV", fontWeight = FontWeight.Bold)
+                                }
+                                Text(
+                                    if (isTv) "نسخه Android TV" else "پخش‌کننده Xtream / Stalker / M3U",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PiipMuted
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface.copy(alpha = 0.85f)),
+                    actions = {
+                        OutlinedButton(
+                            onClick = { showAddDialog = true },
+                            modifier = Modifier.padding(end = 6.dp).tvFocusBorder()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("سرور جدید")
+                        }
+                        IconButton(onClick = onOpenSettings, modifier = Modifier.tvFocusBorder()) {
+                            PiipIcon(
+                                fileName = "settings.png",
+                                fallbackVector = Icons.Default.Settings,
+                                contentDescription = "تنظیمات",
+                                size = 26.dp
+                            )
+                        }
+                    }
+                )
+            },
+            floatingActionButton = {
+                if (!isTv) {
+                    FloatingActionButton(
+                        onClick = { showAddDialog = true },
+                        containerColor = PiipAccent
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "افزودن سرور")
+                    }
+                }
+            }
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (state.errorMessage != null) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = PiipRed.copy(alpha = 0.25f))) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(state.errorMessage, color = PiipRed, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = onDismissError) { Text("بستن") }
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.probeResult != null) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = PiipGreen.copy(alpha = 0.22f))) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(state.probeResult, color = PiipGreen, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = onDismissProbe) { Text("باشه") }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = PiipSurfaceAlt.copy(alpha = 0.86f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvFocusBorder(RoundedCornerShape(14.dp), PiipGold)
+                                .clickable { onOpenIptvOrg() }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                PiipIcon(
+                                    fileName = "live.png",
+                                    fallbackVector = Icons.Default.Public,
+                                    contentDescription = null,
+                                    size = 38.dp,
+                                    fallbackTint = PiipGold
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("کانال‌های آزاد جهانی (IPTV-org)", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "دسترسی مستقیم به فهرست کشورها، دسته‌بندی‌ها و زبان‌ها بدون نیاز به اکانت",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = PiipMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
                         Text(
-                            if (isTv) "حالت Android TV (ریموت‌کنترل)" else "پخش‌کننده Xtream / Stalker / M3U",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = PiipMuted
+                            "سرورهای من (${state.servers.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 6.dp)
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PiipSurface),
-                actions = {
-                    OutlinedButton(
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier.padding(end = 6.dp).tvFocusBorder()
+
+                    if (state.servers.isEmpty()) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.86f))) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(Icons.Default.Dns, contentDescription = null, tint = PiipMuted, modifier = Modifier.size(44.dp))
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("هنوز سروری اضافه نکرده‌اید", fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "دکمه «سرور جدید» را بزنید تا اکانت Xtream Codes، پورتال Stalker (MAC) یا لینک M3U خود را وارد کنید.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = PiipMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    items(state.servers, key = { it.id }) { server ->
+                        ServerRowCard(
+                            server = server,
+                            onOpen = { onOpenServer(server) },
+                            onProbe = { onProbeServer(server) },
+                            onDelete = { onDeleteServer(server.id) }
+                        )
+                    }
+                }
+
+                if (state.isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.78f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("سرور جدید")
-                    }
-                    IconButton(onClick = onOpenSettings, modifier = Modifier.tvFocusBorder()) {
-                        Icon(Icons.Default.Settings, contentDescription = "تنظیمات")
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            if (!isTv) {
-                FloatingActionButton(
-                    onClick = { showAddDialog = true },
-                    containerColor = PiipAccent
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "افزودن سرور")
-                }
-            }
-        }
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (state.errorMessage != null) {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = PiipRed.copy(alpha = 0.2f))) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(state.errorMessage, color = PiipRed, modifier = Modifier.weight(1f))
-                                TextButton(onClick = onDismissError) { Text("بستن") }
-                            }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = PiipAccent)
+                            Spacer(Modifier.height(12.dp))
+                            Text(state.loadingMessage.ifBlank { "لطفاً صبر کنید..." })
                         }
-                    }
-                }
-
-                if (state.probeResult != null) {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = PiipGreen.copy(alpha = 0.18f))) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(state.probeResult, color = PiipGreen, modifier = Modifier.weight(1f))
-                                TextButton(onClick = onDismissProbe) { Text("باشه") }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = PiipSurfaceAlt),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tvFocusBorder(RoundedCornerShape(14.dp), PiipGold)
-                            .clickable { onOpenIptvOrg() }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Public, contentDescription = null, tint = PiipGold, modifier = Modifier.size(34.dp))
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("کانال‌های آزاد جهانی (IPTV-org)", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "دسترسی مستقیم به فهرست کشورها، دسته‌بندی‌ها و زبان‌ها بدون نیاز به اکانت",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = PiipMuted
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Text(
-                        "سرورهای من (${state.servers.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
-
-                if (state.servers.isEmpty()) {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = PiipSurface)) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(Icons.Default.Dns, contentDescription = null, tint = PiipMuted, modifier = Modifier.size(44.dp))
-                                Spacer(Modifier.height(10.dp))
-                                Text("هنوز سروری اضافه نکرده‌اید", fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    "دکمه «سرور جدید» را بزنید تا اکانت Xtream Codes، پورتال Stalker (MAC) یا لینک M3U خود را وارد کنید.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = PiipMuted
-                                )
-                            }
-                        }
-                    }
-                }
-
-                items(state.servers, key = { it.id }) { server ->
-                    ServerRowCard(
-                        server = server,
-                        onOpen = { onOpenServer(server) },
-                        onProbe = { onProbeServer(server) },
-                        onDelete = { onDeleteServer(server.id) }
-                    )
-                }
-            }
-
-            if (state.isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(PiipBg.copy(alpha = 0.78f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = PiipAccent)
-                        Spacer(Modifier.height(12.dp))
-                        Text(state.loadingMessage.ifBlank { "لطفاً صبر کنید..." })
                     }
                 }
             }
@@ -261,13 +307,21 @@ private fun ServerRowCard(
     onProbe: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     val badgeColor = when (server.type) {
         ServerType.XTREAM -> PiipAccent
         ServerType.STALKER -> PiipGold
         ServerType.M3U -> PiipGreen
     }
+    val emblemFile = when (server.type) {
+        ServerType.XTREAM -> "emblem_xtream.png"
+        ServerType.STALKER -> "emblem_stalker.png"
+        ServerType.M3U -> "emblem_m3u.png"
+    }
+    val hasEmblem = remember(emblemFile) { PiipAssets.has(context, emblemFile) }
+
     Card(
-        colors = CardDefaults.cardColors(containerColor = PiipSurface),
+        colors = CardDefaults.cardColors(containerColor = PiipSurface.copy(alpha = 0.88f)),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -278,12 +332,23 @@ private fun ServerRowCard(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .background(badgeColor.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Text(server.type.name, color = badgeColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            if (hasEmblem) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(PiipAssets.uri(emblemFile))
+                        .build(),
+                    contentDescription = server.type.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(44.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .background(badgeColor.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(server.type.name, color = badgeColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -296,7 +361,13 @@ private fun ServerRowCard(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = PiipMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onProbe, modifier = Modifier.tvFocusBorder()) {
-                Icon(Icons.Default.NetworkCheck, contentDescription = "تست اتصال", tint = PiipGreen)
+                PiipIcon(
+                    fileName = "diagnose.png",
+                    fallbackVector = Icons.Default.NetworkCheck,
+                    contentDescription = "تست اتصال",
+                    size = 24.dp,
+                    fallbackTint = PiipGreen
+                )
             }
             IconButton(onClick = onDelete, modifier = Modifier.tvFocusBorder()) {
                 Icon(Icons.Default.Delete, contentDescription = "حذف", tint = PiipRed)
@@ -329,9 +400,24 @@ private fun AddServerDialog(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ServerType.entries.forEach { t ->
+                        val (norm, sel) = when (t) {
+                            ServerType.XTREAM -> "xtream.png" to "xtream_s.png"
+                            ServerType.STALKER -> "stalker.png" to "stalker_s.png"
+                            ServerType.M3U -> "m3u.png" to "m3u_s.png"
+                        }
                         FilterChip(
                             selected = type == t,
                             onClick = { type = t },
+                            leadingIcon = {
+                                PiipSelectableIcon(
+                                    normalFile = norm,
+                                    selectedFile = sel,
+                                    selected = type == t,
+                                    fallbackVector = Icons.Default.Dns,
+                                    contentDescription = null,
+                                    size = 18.dp
+                                )
+                            },
                             label = { Text(t.name) }
                         )
                     }

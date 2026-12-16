@@ -87,6 +87,7 @@ import com.piip.android.core.player.LiveAudioTapProcessor
 import com.piip.android.ui.AppUiState
 import com.piip.android.ui.theme.PiipAccent
 import com.piip.android.ui.theme.PiipGold
+import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
 import com.piip.android.ui.theme.PiipRed
 import com.piip.android.ui.theme.tvFocusBorder
@@ -186,7 +187,6 @@ fun PlayerScreen(
         }
     }
 
-    // Periodic progress & auto-hide controls
     LaunchedEffect(exoPlayer, showControls) {
         var idleTicks = 0
         while (true) {
@@ -306,7 +306,6 @@ fun PlayerScreen(
         }
 
         if (showControls) {
-            // Top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -316,7 +315,13 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onClose, modifier = Modifier.tvFocusBorder()) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "خروج", tint = Color.White)
+                    PiipIcon(
+                        fileName = "back.png",
+                        fallbackVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "خروج",
+                        size = 24.dp,
+                        fallbackTint = Color.White
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -348,11 +353,16 @@ fun PlayerScreen(
                     onClick = { showDubHintDialog = true },
                     modifier = Modifier.tvFocusBorder()
                 ) {
-                    Icon(Icons.Default.Translate, contentDescription = "دوبله زنده فارسی", tint = PiipGold)
+                    PiipIcon(
+                        fileName = "translate.png",
+                        fallbackVector = Icons.Default.Translate,
+                        contentDescription = "دوبله زنده فارسی",
+                        size = 26.dp,
+                        fallbackTint = PiipGold
+                    )
                 }
             }
 
-            // Bottom HUD
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
