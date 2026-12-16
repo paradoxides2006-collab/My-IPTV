@@ -3,9 +3,15 @@ name: Build PIIP Android APK
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'نام نسخه ریلیز (مثلاً v1.0.0 یا latest)'
+        required: false
+        default: 'latest'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -40,11 +46,19 @@ jobs:
       - name: Prepare APK Artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/PIIP-Android-v1.0.0-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/PIIP-Android-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PIIP-Android-APK
-          path: dist/PIIP-Android-v1.0.0-debug.apk
+          path: dist/PIIP-Android-debug.apk
           retention-days: 30
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_name || 'latest' }}
+          name: PIIP Android (${{ inputs.tag_name || 'latest' }})
+          files: dist/PIIP-Android-debug.apk
+          make_latest: 'true'
