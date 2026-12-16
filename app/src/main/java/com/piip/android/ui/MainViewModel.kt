@@ -12,6 +12,7 @@ import com.piip.android.core.model.ResumeState
 import com.piip.android.core.model.ServerProfile
 import com.piip.android.core.model.ServerType
 import com.piip.android.core.model.SubtitleCandidate
+import com.piip.android.core.net.LogRedactor
 import com.piip.android.core.providers.EpgIndex
 import com.piip.android.core.providers.EpgParser
 import com.piip.android.core.providers.IptvOrgClient
@@ -20,6 +21,7 @@ import com.piip.android.core.providers.M3uClient
 import com.piip.android.core.providers.StalkerClient
 import com.piip.android.core.providers.SubtitleFinder
 import com.piip.android.core.providers.XtreamClient
+import com.piip.android.core.translate.GeminiLiveTranslator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,10 +65,10 @@ data class AppUiState(
     val loadingMessage: String = "",
     val errorMessage: String? = null,
     val probeResult: String? = null,
-    // IPTV-org
+    val geminiTestStatus: String? = null,
+    val isTestingGemini: Boolean = false,
     val iptvOrgKind: String = "countries",
     val iptvOrgEntries: List<IptvOrgEntry> = emptyList(),
-    // Player
     val playingItem: MediaItem? = null,
     val playingList: List<MediaItem> = emptyList(),
     val playingHeaders: Map<String, String> = emptyMap(),
@@ -103,7 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigate(route: AppRoute) {
-        _state.update { it.copy(route = route, errorMessage = null) }
+        _state.update { it.copy(route = route, errorMessage = null, geminiTestStatus = null) }
     }
 
     fun saveServer(profile: ServerProfile) {
@@ -123,6 +125,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSettings(settings: AppSettings) {
         storage.saveSettings(settings)
         _state.update { it.copy(settings = settings) }
+    }
+
+    fun updateLiveVolumes(channelVol: Float, translationVol: Float) {
+        val updated = _state.value.settings.copy(
+            channelVolume = channelVol.coerceIn(0f, 1f),
+            translationVolume = translationVol.coerceIn(0f, 1f)
+        )
+        storage.saveSettings(updated)
+        _state.update { it.copy(settings = updated) }
+    }
+
+    fun testGeminiConnection(apiKey: String, model: String, language: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isTestingGemini = true, geminiTestStatus = "در حال تست اتصال به Gemini Live...") }
+            val res = GeminiLiveTranslator.testConnection(apiKey, model, language)
+            val prefix = if (res.ok) "موفق: " else "خطا: "
+            _state.update { it.copy(isTestingGemini = false, geminiTestStatus = "$prefix${LogRedactor.redact(res.message)}") }
+        }
     }
 
     fun toggleFavorite(item: MediaItem) {
@@ -169,7 +189,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } catch (t: Throwable) {
-                "خطا: ${t.message ?: t.javaClass.simpleName}"
+                "خطا: ${LogRedactor.redact(t.message ?: t.javaClass.simpleName)}"
             }
             _state.update { it.copy(isLoading = false, loadingMessage = "", probeResult = "${profile.name}: $result") }
         }
@@ -272,7 +292,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isLoading = false,
                         loadingMessage = "",
-                        errorMessage = t.message ?: "خطا در اتصال به سرور"
+                        errorMessage = LogRedactor.redact(t.message ?: "خطا در اتصال به سرور")
                     )
                 }
             }
@@ -307,7 +327,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ?: emptyList()
                 _state.update { it.copy(isLoading = false, loadingMessage = "", movieItems = items) }
             } catch (t: Throwable) {
-                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = t.message) }
+                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = LogRedactor.redact(t.message)) }
             }
         }
     }
@@ -321,7 +341,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ?: emptyList()
                 _state.update { it.copy(isLoading = false, loadingMessage = "", seriesItems = items) }
             } catch (t: Throwable) {
-                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = t.message) }
+                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = LogRedactor.redact(t.message)) }
             }
         }
     }
@@ -350,7 +370,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _state.update { it.copy(isLoading = false, loadingMessage = "", seriesSeasons = seasons) }
             } catch (t: Throwable) {
-                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = t.message) }
+                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = LogRedactor.redact(t.message)) }
             }
         }
     }
@@ -359,7 +379,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(selectedSeries = null, seriesSeasons = emptyMap()) }
     }
 
-    // ----------------------------------------------------------------- IPTV-org
     fun openIptvOrg(kind: String = "countries") {
         viewModelScope.launch {
             _state.update { it.copy(route = AppRoute.IPTVORG, iptvOrgKind = kind, isLoading = true, loadingMessage = "در حال بارگذاری فهرست عمومی IPTV-org...") }
@@ -367,7 +386,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val entries = iptvOrgClient.catalogue(kind)
                 _state.update { it.copy(isLoading = false, loadingMessage = "", iptvOrgEntries = entries) }
             } catch (t: Throwable) {
-                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = t.message) }
+                _state.update { it.copy(isLoading = false, loadingMessage = "", errorMessage = LogRedactor.redact(t.message)) }
             }
         }
     }
@@ -382,7 +401,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         openServer(tempProfile)
     }
 
-    // ----------------------------------------------------------------- Playback
     fun playItem(item: MediaItem, listContext: List<MediaItem>) {
         viewModelScope.launch {
             _state.update {
@@ -423,7 +441,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isLoading = false,
                         loadingMessage = "",
-                        errorMessage = "خطای شروع پخش: ${t.message}"
+                        errorMessage = "خطای شروع پخش: ${LogRedactor.redact(t.message)}"
                     )
                 }
             }
@@ -478,7 +496,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ----------------------------------------------------------------- Subtitles
     fun searchSubtitlesForPlaying() {
         val item = _state.value.playingItem ?: return
         val s = _state.value.settings
@@ -492,7 +509,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val (results, errors) = finder.search(item.name)
             val status = when {
                 results.isNotEmpty() -> "${results.size} زیرنویس پیدا شد."
-                errors.isNotEmpty() -> errors.joinToString(" | ")
+                errors.isNotEmpty() -> LogRedactor.redact(errors.joinToString(" | "))
                 else -> "زیرنویسی پیدا نشد."
             }
             _state.update { it.copy(subtitleCandidates = results, subtitleStatus = status) }
@@ -514,7 +531,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _state.update { it.copy(sideloadedSubFile = outFile, subtitleStatus = "زیرنویس اعمال شد: ${candidate.name}") }
             } catch (t: Throwable) {
-                _state.update { it.copy(subtitleStatus = "خطا در دانلود زیرنویس: ${t.message}") }
+                _state.update { it.copy(subtitleStatus = "خطا در دانلود زیرنویس: ${LogRedactor.redact(t.message)}") }
             }
         }
     }

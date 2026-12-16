@@ -131,13 +131,17 @@ data class ResumeState(
 @Serializable
 data class AppSettings(
     val geminiApiKey: String = "",
+    val geminiModel: String = "gemini-3.5-live-translate-preview",
+    val translationLanguage: String = "Persian",
+    val silenceGateEnabled: Boolean = true,
     val openSubtitlesApiKey: String = "",
     val subDlApiKey: String = "",
     val subtitleLanguage: String = "Persian",
     val defaultUserAgent: String = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3",
     val translationEnabled: Boolean = false,
     val translationDelaySec: Int = 4,
-    val channelVolume: Float = 0.35f,
+    val maxBacklogSec: Float = 6.0f,
+    val channelVolume: Float = 0.30f,
     val translationVolume: Float = 1.0f
 )
 

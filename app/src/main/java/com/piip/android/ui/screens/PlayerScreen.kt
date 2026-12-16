@@ -17,14 +17,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Forward30
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -40,12 +43,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,13 +88,18 @@ import com.piip.android.core.model.MediaItem
 import com.piip.android.core.model.SubtitleCandidate
 import com.piip.android.core.model.humanDuration
 import com.piip.android.core.net.HttpHelper
+import com.piip.android.core.net.LogRedactor
 import com.piip.android.core.player.LiveAudioTapProcessor
+import com.piip.android.core.translate.GeminiLiveTranslator
+import com.piip.android.core.translate.TranslationAudioMixer
 import com.piip.android.ui.AppUiState
 import com.piip.android.ui.theme.PiipAccent
 import com.piip.android.ui.theme.PiipGold
+import com.piip.android.ui.theme.PiipGreen
 import com.piip.android.ui.theme.PiipIcon
 import com.piip.android.ui.theme.PiipMuted
 import com.piip.android.ui.theme.PiipRed
+import com.piip.android.ui.theme.PiipSelectableIcon
 import com.piip.android.ui.theme.tvFocusBorder
 import kotlinx.coroutines.delay
 
@@ -101,14 +111,16 @@ fun PlayerScreen(
     onZap: (Int) -> Unit,
     onSaveResume: (MediaItem, Long, Long) -> Unit,
     onSearchSubtitles: () -> Unit,
-    onApplySubtitle: (SubtitleCandidate) -> Unit
+    onApplySubtitle: (SubtitleCandidate) -> Unit,
+    onUpdateLiveVolumes: (Float, Float) -> Unit
 ) {
     val item = state.playingItem ?: return
     val context = LocalContext.current
+    val settings = state.settings
 
     var showControls by remember { mutableStateOf(true) }
     var showSubtitleDialog by remember { mutableStateOf(false) }
-    var showDubHintDialog by remember { mutableStateOf(false) }
+    var showDubPanel by remember { mutableStateOf(false) }
     var isBuffering by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
     var playerError by remember { mutableStateOf<String?>(null) }
@@ -116,7 +128,69 @@ fun PlayerScreen(
     var durationMs by remember { mutableLongStateOf(0L) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
 
-    val audioTap = remember { LiveAudioTapProcessor() }
+    var dubEnabled by remember { mutableStateOf(settings.translationEnabled && settings.geminiApiKey.isNotBlank()) }
+    var dubStatus by remember { mutableStateOf("خاموش") }
+    var chVolume by remember { mutableFloatStateOf(settings.channelVolume) }
+    var trVolume by remember { mutableFloatStateOf(settings.translationVolume) }
+    var dubSpeechActive by remember { mutableStateOf(false) }
+    var dubBacklogSec by remember { mutableFloatStateOf(0f) }
+    var dubTempo by remember { mutableFloatStateOf(1.0f) }
+
+    val audioMixer = remember {
+        TranslationAudioMixer(maxBacklogSeconds = settings.maxBacklogSec).apply {
+            gainOriginal = settings.channelVolume
+            gainTranslated = settings.translationVolume
+        }
+    }
+    val audioTap = remember { LiveAudioTapProcessor(audioMixer) }
+
+    LaunchedEffect(chVolume, trVolume, settings.maxBacklogSec) {
+        audioMixer.gainOriginal = chVolume
+        audioMixer.gainTranslated = trVolume
+        audioMixer.maxBacklogSec = settings.maxBacklogSec
+    }
+
+    DisposableEffect(
+        dubEnabled,
+        item.url,
+        settings.geminiApiKey,
+        settings.geminiModel,
+        settings.translationLanguage,
+        settings.silenceGateEnabled
+    ) {
+        if (!dubEnabled) {
+            audioTap.dubbingEnabled = false
+            audioTap.onPcm16kChunk = null
+            audioMixer.clear()
+            dubStatus = "خاموش"
+            onDispose { }
+        } else if (settings.geminiApiKey.isBlank()) {
+            audioTap.dubbingEnabled = false
+            dubEnabled = false
+            dubStatus = "کلید Gemini در تنظیمات خالی است"
+            onDispose { }
+        } else {
+            audioMixer.clear()
+            val translator = GeminiLiveTranslator(
+                apiKey = settings.geminiApiKey,
+                model = settings.geminiModel,
+                language = settings.translationLanguage,
+                silenceGateEnabled = settings.silenceGateEnabled,
+                backlogSecondsProvider = { audioMixer.backlogSeconds },
+                onAudio24k = { pcm24 -> audioMixer.feedGeminiPcm24k(pcm24) },
+                onStateChange = { st -> dubStatus = st }
+            )
+            audioTap.onPcm16kChunk = { pcm16, ts -> translator.enqueuePcm16k(pcm16, ts) }
+            audioTap.dubbingEnabled = true
+            translator.start()
+            onDispose {
+                audioTap.dubbingEnabled = false
+                audioTap.onPcm16kChunk = null
+                translator.stop()
+                audioMixer.clear()
+            }
+        }
+    }
 
     val exoPlayer = remember(item.url, state.playingHeaders) {
         val dataSourceFactory = OkHttpDataSource.Factory(HttpHelper.client).apply {
@@ -174,7 +248,7 @@ fun PlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
-                playerError = "خطای پخش: ${error.errorCodeName} (${error.message ?: ""})"
+                playerError = "خطای پخش: ${error.errorCodeName} (${LogRedactor.redact(error.message)})"
             }
         }
         exoPlayer.addListener(listener)
@@ -187,12 +261,15 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(exoPlayer, showControls) {
+    LaunchedEffect(exoPlayer, showControls, showDubPanel) {
         var idleTicks = 0
         while (true) {
             positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
             durationMs = exoPlayer.duration.coerceAtLeast(0L)
-            if (showControls && isPlaying) {
+            dubSpeechActive = audioMixer.isSpeechActive
+            dubBacklogSec = audioMixer.backlogSeconds
+            dubTempo = audioMixer.currentTempo
+            if (showControls && isPlaying && !showDubPanel) {
                 idleTicks++
                 if (idleTicks >= 6) showControls = false
             } else {
@@ -203,7 +280,11 @@ fun PlayerScreen(
     }
 
     BackHandler {
-        if (showControls) showControls = false else onClose()
+        when {
+            showDubPanel -> showDubPanel = false
+            showControls -> showControls = false
+            else -> onClose()
+        }
     }
 
     val nowSec = System.currentTimeMillis() / 1000L
@@ -277,6 +358,29 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
 
+        if (dubEnabled && !showControls) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(14.dp)
+                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(if (dubSpeechActive) PiipGreen else PiipGold, CircleShape)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (dubSpeechActive) "دوبله فارسی" else dubStatus.take(26),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+
         if (isBuffering) {
             CircularProgressIndicator(
                 color = PiipAccent,
@@ -326,7 +430,8 @@ fun PlayerScreen(
                 Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(item.label(), color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(item.group, color = PiipMuted, style = MaterialTheme.typography.bodySmall)
+                    val subLine = if (dubEnabled) "${item.group} • دوبله: $dubStatus" else item.group
+                    Text(subLine, color = if (dubEnabled) PiipGold else PiipMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(
                     onClick = {
@@ -350,15 +455,17 @@ fun PlayerScreen(
                     Icon(Icons.Default.Subtitles, contentDescription = "زیرنویس", tint = Color.White)
                 }
                 IconButton(
-                    onClick = { showDubHintDialog = true },
+                    onClick = { showDubPanel = true },
                     modifier = Modifier.tvFocusBorder()
                 ) {
-                    PiipIcon(
-                        fileName = "translate.png",
+                    PiipSelectableIcon(
+                        normalFile = "translate.png",
+                        selectedFile = "translate_s.png",
+                        selected = dubEnabled,
                         fallbackVector = Icons.Default.Translate,
                         contentDescription = "دوبله زنده فارسی",
-                        size = 26.dp,
-                        fallbackTint = PiipGold
+                        size = 28.dp,
+                        fallbackTint = if (dubEnabled) PiipGreen else PiipGold
                     )
                 }
             }
@@ -434,6 +541,78 @@ fun PlayerScreen(
         }
     }
 
+    if (showDubPanel) {
+        AlertDialog(
+            onDismissRequest = {
+                onUpdateLiveVolumes(chVolume, trVolume)
+                showDubPanel = false
+            },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.GraphicEq, contentDescription = null, tint = PiipGold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("دوبله زنده فارسی (Gemini)")
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (settings.geminiApiKey.isBlank()) {
+                        Text(
+                            "کلید Gemini API هنوز وارد نشده است. ابتدا از صفحه اصلی وارد «تنظیمات» شوید و کلید خود را ذخیره کنید.",
+                            color = PiipRed,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("فعال‌سازی دوبله هم‌زمان", fontWeight = FontWeight.Bold)
+                                Text("وضعیت: $dubStatus", style = MaterialTheme.typography.bodySmall, color = PiipGold)
+                            }
+                            Switch(
+                                checked = dubEnabled,
+                                onCheckedChange = { dubEnabled = it }
+                            )
+                        }
+
+                        if (dubEnabled) {
+                            Text(
+                                "بافر WSOLA: ${"%.1f".format(dubBacklogSec)}ث | سرعت: ${"%.2f".format(dubTempo)}x | فیلتر سکوت: ${if (settings.silenceGateEnabled) "روشن" else "خاموش"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PiipMuted
+                            )
+                        }
+
+                        Text("ولوم صدای اصلی کانال: ${(chVolume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                        Slider(
+                            value = chVolume,
+                            onValueChange = { chVolume = it },
+                            valueRange = 0f..1f
+                        )
+
+                        Text("ولوم صدای دوبله: ${(trVolume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                        Slider(
+                            value = trVolume,
+                            onValueChange = { trVolume = it },
+                            valueRange = 0f..1f
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateLiveVolumes(chVolume, trVolume)
+                        showDubPanel = false
+                    }
+                ) { Text("بستن") }
+            }
+        )
+    }
+
     if (showSubtitleDialog) {
         AlertDialog(
             onDismissRequest = { showSubtitleDialog = false },
@@ -465,23 +644,6 @@ fun PlayerScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSubtitleDialog = false }) { Text("بستن") }
-            }
-        )
-    }
-
-    if (showDubHintDialog) {
-        AlertDialog(
-            onDismissRequest = { showDubHintDialog = false },
-            title = { Text("دوبله زنده فارسی با Gemini") },
-            text = {
-                Text(
-                    "بستر استخراج زنده صدای PCM (LiveAudioTapProcessor) در پخش‌کننده Media3 نصب و آماده است. " +
-                        "در فاز بعدی (فاز ۳) پس از انتقال ماژول‌های پوشه translate (gemini.py، ws.py، engine.py و mixer.py)، " +
-                        "این دکمه دوبله هم‌زمان فارسی را فعال می‌کند."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showDubHintDialog = false }) { Text("متوجه شدم") }
             }
         )
     }

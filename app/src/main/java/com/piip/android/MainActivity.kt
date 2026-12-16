@@ -86,6 +86,9 @@ class MainActivity : ComponentActivity() {
                         )
                         AppRoute.SETTINGS -> SettingsScreen(
                             settings = state.settings,
+                            geminiTestStatus = state.geminiTestStatus,
+                            isTestingGemini = state.isTestingGemini,
+                            onTestGemini = vm::testGeminiConnection,
                             onSave = vm::updateSettings,
                             onBack = { vm.navigate(AppRoute.HOME) }
                         )
@@ -95,7 +98,8 @@ class MainActivity : ComponentActivity() {
                             onZap = vm::zapChannel,
                             onSaveResume = vm::saveResumePosition,
                             onSearchSubtitles = vm::searchSubtitlesForPlaying,
-                            onApplySubtitle = vm::downloadAndApplySubtitle
+                            onApplySubtitle = vm::downloadAndApplySubtitle,
+                            onUpdateLiveVolumes = vm::updateLiveVolumes
                         )
                     }
                 }
